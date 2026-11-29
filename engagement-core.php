@@ -31,6 +31,7 @@ require_once GREC_DIR . 'src/class-grec-snap-public-api.php';
 require_once GREC_DIR . 'src/class-grec-publisher-rest.php';
 require_once GREC_DIR . 'src/class-grec-wp-control.php';
 require_once GREC_DIR . 'src/class-grec-gsc.php';
+require_once GREC_DIR . 'src/class-grec-ga4.php';
 require_once GREC_DIR . 'src/class-grec-cache-tools.php';
 require_once GREC_DIR . 'src/class-grec-media-bootstrap.php';
 require_once GREC_DIR . 'src/class-grec-media-queue.php';
@@ -48,6 +49,7 @@ final class GREC_Plugin {
 		GREC_Snap_Public_API::init();
 		GREC_WordPress_Control::init();
 		GREC_GSC::init();
+		GREC_GA4::init();
 		GREC_Media_Studio_Bootstrap::init();
 		GREC_Media_Queue::init();
 		GREC_Media_Ingest::init();
