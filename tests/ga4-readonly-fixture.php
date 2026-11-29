@@ -1,0 +1,80 @@
+<?php
+// Synthetic test: no WordPress install, real credentials, network or production events.
+define('ABSPATH', __DIR__);
+define('AUTH_KEY', str_repeat('fixture-auth-',5));
+define('SECURE_AUTH_KEY', str_repeat('fixture-secure-',5));
+class WP_Error {
+    private $code; private $message;
+    function __construct($c,$m,$d=[]){$this->code=$c;$this->message=$m;}
+    function get_error_code(){return $this->code;}
+    function get_error_message(){return $this->message;}
+}
+function is_wp_error($x){return $x instanceof WP_Error;}
+function wp_json_encode($x,$flags=0){return json_encode($x,$flags);}
+function get_option($k,$default=''){return $GLOBALS['opts'][$k]??$default;}
+function current_user_can($cap){return $GLOBALS['admin']&&$cap==='manage_options';}
+function home_url($path='/'){return 'https://fixture.example'.$path;}
+function wp_parse_url($u){return parse_url($u);}
+function wp_strip_all_tags($s){return strip_tags($s);}
+function wp_remote_retrieve_response_code($r){return $r['code'];}
+function wp_remote_retrieve_body($r){return json_encode($r['body']);}
+function wp_remote_post($url,$args){
+    $GLOBALS['calls'][]=[$url,$args];
+    if ($url!=='https://oauth2.googleapis.com/token') { throw new Exception('Unexpected OAuth origin'); }
+    return ['code'=>200,'body'=>['access_token'=>'synthetic-access-token','scope'=>$GLOBALS['scope']]];
+}
+function wp_remote_request($url,$args){
+    $GLOBALS['calls'][]=[$url,$args];
+    if (strpos($url,'/dataStreams?')!==false) {return ['code'=>200,'body'=>$GLOBALS['streams']];}
+    if (substr($url,-9)==='/metadata') {return ['code'=>200,'body'=>['dimensions'=>[['apiName'=>'customEvent:choice_path','customDefinition'=>true]]]];}
+    if (strpos($url,'/dataRetentionSettings')!==false){return ['code'=>200,'body'=>['eventDataRetention'=>'TWO_MONTHS','resetUserDataOnNewActivity'=>true]];}
+    if (strpos($url,'/bigQueryLinks?')!==false){return ['code'=>200,'body'=>['bigQueryLinks'=>[['dailyExportEnabled'=>true]]]];}
+    if (substr($url,-10)===':runReport'){return ['code'=>200,'body'=>['rowCount'=>1,'rows'=>[['dimensionValues'=>[['value'=>'/'],['value'=>'moksha_choice_click'],['value'=>'Reserve'],['value'=>'https://fixture.example/checkout/?token=DO_NOT_EXPOSE#private']],'metricValues'=>[['value'=>'3'],['value'=>'2']]]]]];}
+    if (substr($url,-16)===':runFunnelReport'){return ['code'=>200,'body'=>['funnelTable'=>['rows'=>[]]]];}
+    throw new Exception('Unexpected provider route');
+}
+require dirname(__DIR__).'/src/class-grec-secrets.php';
+require dirname(__DIR__).'/src/class-grec-ga4.php';
+$GLOBALS['admin']=true; $GLOBALS['calls']=[]; $GLOBALS['scope']='https://www.googleapis.com/auth/analytics.readonly';
+$GLOBALS['streams']=['dataStreams'=>[['type'=>'WEB_DATA_STREAM','webStreamData'=>['defaultUri'=>'https://fixture.example/']]]];
+$c=['property'=>'12345','client_id'=>'test.apps.googleusercontent.com','client_secret'=>'fixture-only'];
+$g=['refresh_token'=>'fixture-refresh','config_hash'=>hash('sha256',wp_json_encode($c)),'scope'=>$GLOBALS['scope']];
+$GLOBALS['opts']=['grec_ga4_readonly_config'=>GREC_Secrets::seal($c),'grec_ga4_readonly_grant'=>GREC_Secrets::seal($g)];
+$passed=0; function check($ok,$label){if(!$ok){fwrite(STDERR,"FAIL $label\n");exit(1);}echo "PASS $label\n";$GLOBALS['passed']++;}
+check(GREC_GA4::status()['connected'],'stored readonly grant');
+check(strpos(json_encode(GREC_GA4::status()),'fixture-refresh')===false,'no secret in status');
+check(GREC_GA4::streams_match($GLOBALS['streams'],'https://fixture.example/'),'same-site stream');
+check(!GREC_GA4::streams_match(['dataStreams'=>[['type'=>'WEB_DATA_STREAM','webStreamData'=>['defaultUri'=>'https://other.example/']]]],'https://fixture.example/'),'cross-site stream rejected');
+check(!GREC_GA4::streams_match(array_merge($GLOBALS['streams'],['nextPageToken'=>'next']),'https://fixture.example/'),'incomplete stream inventory rejected');
+check(!GREC_GA4::streams_match(['dataStreams'=>[['type'=>'IOS_APP_DATA_STREAM']]],'https://fixture.example/'),'mixed app property rejected');
+check(is_wp_error(GREC_GA4::dates(['start_date'=>'2026-02-30','end_date'=>'2026-03-01'])),'invalid dates rejected');
+check(is_wp_error(GREC_GA4::dates(['start_date'=>'2024-01-01','end_date'=>'2024-12-31'])),'unbounded date range rejected');
+check(GREC_GA4::safe_dimension('linkUrl','https://fixture.example/checkout/?token=secret#fragment')==='/checkout/','query and fragment redaction');
+check(GREC_GA4::safe_dimension('linkUrl','https://other.example/private?secret=x')==='[external destination]','external URL redaction');
+check(GREC_GA4::safe_dimension('linkText','<img src="https://example.com/secret">')==='[redacted label]','markup redaction');
+$GLOBALS['admin']=false; $before=count($GLOBALS['calls']);
+check(is_wp_error(GREC_GA4::report()),'non-admin blocked');
+check(count($GLOBALS['calls'])===$before,'non-admin no network');
+$GLOBALS['admin']=true;
+check(is_wp_error(GREC_GA4::report(['preset'=>'raw_sql'])),'unsupported preset rejected');
+$r=GREC_GA4::report(['preset'=>'choices','property'=>'999999','start_date'=>gmdate('Y-m-d',time()-7*86400),'end_date'=>gmdate('Y-m-d',time()-86400)]);
+check(!is_wp_error($r)&&$r['rowCount']===1,'historical report fixture');
+check(strpos(json_encode($r),'DO_NOT_EXPOSE')===false,'report token redaction');
+$last=end($GLOBALS['calls']);check($last[0]==='https://analyticsdata.googleapis.com/v1beta/properties/12345:runReport','caller property override ignored');
+check(json_decode($last[1]['body'],true)['limit']===250,'bounded request');
+check($last[1]['redirection']===0,'no redirect forwarding');
+$r=GREC_GA4::report(['preset'=>'scroll']);check(is_wp_error($r)&&$r->get_error_code()==='grec_ga4_dimension_unavailable','unregistered scroll dimension fails closed');
+$r=GREC_GA4::discover();check(!is_wp_error($r)&&$r['custom_dimensions']===['customEvent:choice_path'],'metadata discovery');
+check($r['retention']['eventDataRetention']==='TWO_MONTHS','retention read');
+check($r['bigquery_links']['count']===1&&!$r['bigquery_links']['historical_tables_verified'],'link not confused with historical export');
+$r=GREC_GA4::funnel();check(!is_wp_error($r)&&$r['grec_provenance']['closed_funnel'],'native funnel fixture');
+$last=end($GLOBALS['calls']);$body=json_decode($last[1]['body'],true);
+check(count($body['funnel']['steps'])===4&&!$body['funnel']['isOpenFunnel'],'fixed ordered funnel');
+$GLOBALS['scope']='https://www.googleapis.com/auth/analytics.edit';
+check(is_wp_error(GREC_GA4::report()),'write scope rejected');
+$GLOBALS['scope']='https://www.googleapis.com/auth/analytics.readonly';
+$GLOBALS['streams']=['dataStreams'=>[['type'=>'WEB_DATA_STREAM','webStreamData'=>['defaultUri'=>'https://other.example/']]]];
+check(is_wp_error(GREC_GA4::report()),'property drift rejected on reporting');
+unset($GLOBALS['opts']['grec_ga4_readonly_grant']);
+check(is_wp_error(GREC_GA4::report()),'missing grant rejected');
+echo "TOTAL $passed passed\n";
