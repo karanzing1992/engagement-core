@@ -12,6 +12,23 @@ class WP_Error {
 function is_wp_error($x){return $x instanceof WP_Error;}
 function wp_json_encode($x,$flags=0){return json_encode($x,$flags);}
 function get_option($k,$default=''){return $GLOBALS['opts'][$k]??$default;}
+function add_option($k,$v,$deprecated='',$autoload=false){if(array_key_exists($k,$GLOBALS['opts']))return false;$GLOBALS['opts'][$k]=$v;return true;}
+function wp_cache_delete($k,$group){return true;}
+class Fixture_DB {
+    public $options='wp_options';
+    public $before_cas=null;
+    public function prepare($sql,...$args){return [$sql,$args];}
+    public function get_var($q){if(strpos($q[0],'SELECT option_value')!==0)throw new Exception('Unexpected SELECT');return $GLOBALS['opts'][$q[1][0]]??null;}
+    public function query($q){
+        if(strpos($q[0],'UPDATE wp_options SET option_value')!==0)throw new Exception('Unexpected UPDATE');
+        if($this->before_cas!==null){$cb=$this->before_cas;$this->before_cas=null;$cb();}
+        [$next,$key,$expected]=$q[1];
+        if(!isset($GLOBALS['opts'][$key])||$GLOBALS['opts'][$key]!==$expected)return 0;
+        $GLOBALS['opts'][$key]=$next;return 1;
+    }
+}
+$GLOBALS['wpdb']=new Fixture_DB();
+
 function current_user_can($cap){return $GLOBALS['admin']&&$cap==='manage_options';}
 function home_url($path='/'){return 'https://fixture.example'.$path;}
 function wp_parse_url($u){return parse_url($u);}
@@ -77,4 +94,24 @@ $GLOBALS['streams']=['dataStreams'=>[['type'=>'WEB_DATA_STREAM','webStreamData'=
 check(is_wp_error(GREC_GA4::report()),'property drift rejected on reporting');
 unset($GLOBALS['opts']['grec_ga4_readonly_grant']);
 check(is_wp_error(GREC_GA4::report()),'missing grant rejected');
+// Exercise the actual grant fencing helpers with deterministic CAS interleavings.
+function invoke_grant_helper($name,...$args){$m=new ReflectionMethod('GREC_GA4',$name);$m->setAccessible(true);return $m->invoke(null,...$args);}
+$key='grec_ga4_readonly_grant';
+$raw=invoke_grant_helper('grant_row');check(is_string($raw),'initial generation row created');
+$h=hash('sha256',$raw);
+check(invoke_grant_helper('invalidate_grant'),'disconnect advances generation');
+check(!invoke_grant_helper('complete_grant',$h,$g),'stale callback after disconnect denied');
+check(!GREC_GA4::status()['connected'],'disconnect leaves no connected grant');
+$h=hash('sha256',invoke_grant_helper('grant_row'));
+check(invoke_grant_helper('complete_grant',$h,$g),'current generation callback commits');
+check(!invoke_grant_helper('complete_grant',$h,$g),'competing callback cannot replace committed grant');
+check(GREC_GA4::status()['connected'],'winning callback remains connected');
+$h=hash('sha256',invoke_grant_helper('grant_row'));
+$GLOBALS['wpdb']->before_cas=function(){if(!invoke_grant_helper('invalidate_grant'))throw new Exception('Interleaved disconnect failed');};
+check(!invoke_grant_helper('complete_grant',$h,$g),'disconnect between read and atomic write wins');
+check(!GREC_GA4::status()['connected'],'lost CAS cannot resurrect token');
+$h=hash('sha256',invoke_grant_helper('grant_row'));
+check(invoke_grant_helper('complete_grant',$h,$g),'fresh explicit authorization works');
+check(invoke_grant_helper('invalidate_grant'),'second disconnect succeeds');
+check(!GREC_GA4::status()['connected'],'final disconnected state');
 echo "TOTAL $passed passed\n";
