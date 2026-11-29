@@ -40,7 +40,7 @@ final class GREC_GA4 {
         if (!self::allowed()) { return ['error'=>'forbidden']; }
         $c=self::cfg(); $g=self::grant();
         return ['provider'=>'GA4','mode'=>'independent-readonly-oauth','property'=>$c['property']??null,
-            'configured'=>self::ready($c), 'connected'=>self::ready($c)&&!empty($g['refresh_token'])&&hash_equals(self::fingerprint($c),(string)($g['config_hash']??'')),
+            'configured'=>self::ready($c), 'connected'=>self::ready($c)&&!empty($g['refresh_token'])&&($g['scope']??'')===self::SCOPE&&hash_equals(self::fingerprint($c),(string)($g['config_hash']??'')),
             'scope'=>self::SCOPE,'frontend_tracking_changed'=>false,
             'path_exploration'=>'native Google UI or separately authorized existing raw export',
             'user_explorer'=>'native Google UI only in this candidate',
@@ -141,6 +141,9 @@ final class GREC_GA4 {
         $t=self::token_request(['client_id'=>$c['client_id'],'client_secret'=>$c['client_secret'],'grant_type'=>'refresh_token','refresh_token'=>$g['refresh_token']]);
         if (is_wp_error($t)) { return $t; }
         if (!self::scope_ok($t,false)||!hash_equals(self::fingerprint($c),self::fingerprint(self::cfg()))||!hash_equals(self::fingerprint($g),self::fingerprint(self::grant()))) { return self::err('grant_changed','GA4 grant changed or was disconnected.',403); }
+        $streams=self::api_with_token(self::ADMIN.'v1beta/properties/'.$c['property'].'/dataStreams?pageSize=50',$t['access_token']);
+        if (is_wp_error($streams)||!self::streams_match($streams,home_url('/'))) { return self::err('property_binding','Configured GA4 property is not exclusively bound to this site.',403); }
+        if (!hash_equals(self::fingerprint($c),self::fingerprint(self::cfg()))||!hash_equals(self::fingerprint($g),self::fingerprint(self::grant()))) { return self::err('grant_changed','GA4 grant changed or was disconnected.',403); }
         return ['token'=>$t['access_token'],'property'=>$c['property']];
     }
     private static function api_with_token(string $url,string $token,$body=null) {
