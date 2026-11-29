@@ -114,4 +114,32 @@ $h=hash('sha256',invoke_grant_helper('grant_row'));
 check(invoke_grant_helper('complete_grant',$h,$g),'fresh explicit authorization works');
 check(invoke_grant_helper('invalidate_grant'),'second disconnect succeeds');
 check(!GREC_GA4::status()['connected'],'final disconnected state');
+// Independent-review privacy, timezone and fresh-config regressions.
+foreach (['tel:+919876543210','javascript:alert(1)','mailto:private@example.invalid','data:text/plain,private','https:private'] as $uri) {
+    check(GREC_GA4::safe_dimension('linkUrl',$uri)==='[redacted]','reject non-web or malformed scheme');
+}
+foreach (['123e4567-e89b-12d3-a456-426614174000',str_repeat('a',32),'123e4567%2De89b%2D12d3%2Da456%2D426614174000','%2531%2532%2533%2534%2535%2536%2537%2538'] as $token) {
+    check(GREC_GA4::safe_dimension('pagePath','/visit/'.$token)==='[redacted path]','identifier path redaction');
+    check(GREC_GA4::safe_dimension('linkText',$token)==='[redacted label]','identifier label redaction');
+}
+check(GREC_GA4::safe_dimension('linkUrl','https://fixture.example/ritual-menu/?token=private')==='/ritual-menu/','ordinary route preserved');
+$long=str_repeat('é',179).'漢字';
+check((bool)preg_match('//u',GREC_GA4::safe_dimension('linkText',$long)),'UTF8 truncation remains valid');
+check(GREC_GA4::safe_dimension('linkText',"\xff")==='[redacted label]','invalid UTF8 fails closed');
+$tz=date_default_timezone_get();
+foreach (['Asia/Kolkata','America/New_York','UTC'] as $zone) {
+    date_default_timezone_set($zone);
+    check(!is_wp_error(GREC_GA4::dates(['start_date'=>'2024-02-29','end_date'=>'2024-03-01'])),'valid leap date in '.$zone);
+    check(is_wp_error(GREC_GA4::dates(['start_date'=>'2025-02-29','end_date'=>'2025-03-01'])),'invalid leap date in '.$zone);
+    check(!is_wp_error(GREC_GA4::dates(['start_date'=>'2024-01-01','end_date'=>'2024-03-31'])),'90 day UTC interval in '.$zone);
+    check(is_wp_error(GREC_GA4::dates(['start_date'=>'2024-01-01','end_date'=>'2024-04-01'])),'91 day UTC interval denied in '.$zone);
+}
+date_default_timezone_set($tz);
+$GLOBALS['admin']=false;
+check(is_wp_error(GREC_GA4::status()),'status forbidden is WP_Error');
+$GLOBALS['admin']=true;
+$before=invoke_grant_helper('cfg');
+$GLOBALS['opts']['grec_ga4_readonly_config']=GREC_Secrets::seal(array_merge($before,['property'=>'54321']));
+check(invoke_grant_helper('cfg')['property']==='54321','config re-read observes updated database value');
+$GLOBALS['opts']['grec_ga4_readonly_config']=GREC_Secrets::seal($before);
 echo "TOTAL $passed passed\n";
