@@ -23,7 +23,46 @@ final class GREC_GA4 {
     public static function allowed(): bool { return current_user_can('manage_options'); }
     private static function guard(): void { if (!self::allowed()) { wp_die('Administrator access required.', '', ['response'=>403]); } }
     private static function cfg(): array { return GREC_Secrets::open((string)get_option(self::CFG,'')); }
-    private static function grant(): array { return GREC_Secrets::open((string)get_option(self::GRANT,'')); }
+    // Grant row doubles as a persistent authorization generation. Never read it
+    // from the option cache: callback and disconnect may execute concurrently.
+    private static function grant_raw(): ?string {
+        global $wpdb;
+        $raw=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",self::GRANT));
+        return is_string($raw)?$raw:null;
+    }
+    private static function grant(): array { return GREC_Secrets::open(self::grant_raw()??''); }
+    private static function grant_row(): ?string {
+        $raw=self::grant_raw();
+        if ($raw===null) {
+            add_option(self::GRANT,GREC_Secrets::seal(['generation'=>bin2hex(random_bytes(32))]),'',false);
+            $raw=self::grant_raw();
+        }
+        return $raw;
+    }
+    private static function grant_cas(string $expected,array $next): bool {
+        global $wpdb;
+        $sealed=GREC_Secrets::seal($next);
+        $n=$wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND BINARY option_value = BINARY %s",$sealed,self::GRANT,$expected));
+        if ($n!==1) { return false; }
+        wp_cache_delete(self::GRANT,'options');
+        wp_cache_delete('notoptions','options');
+        wp_cache_delete('alloptions','options');
+        return true;
+    }
+    private static function invalidate_grant(): bool {
+        for ($i=0;$i<4;$i++) {
+            $raw=self::grant_row();
+            if ($raw===null) { return false; }
+            if (self::grant_cas($raw,['generation'=>bin2hex(random_bytes(32))])) { return true; }
+        }
+        return false;
+    }
+    private static function complete_grant(string $expected_hash,array $next): bool {
+        $raw=self::grant_raw();
+        if ($raw===null||!hash_equals(hash('sha256',$raw),$expected_hash)) { return false; }
+        $next['generation']=bin2hex(random_bytes(32));
+        return self::grant_cas($raw,$next);
+    }
     private static function fingerprint(array $c): string { return hash('sha256',wp_json_encode($c)); }
     private static function redirect(): string { return admin_url('admin-post.php?action=grec_ga4_callback'); }
     private static function notice(string $code): void {
@@ -62,9 +101,11 @@ final class GREC_GA4 {
         echo '<p><label>Client secret (blank retains saved secret) <input name="client_secret" type="password" autocomplete="new-password"></label></p>';
         submit_button('Save independent GA4 configuration'); echo '</form>';
         if ($status['configured']) { echo '<p><a class="button button-primary" href="'.esc_url(wp_nonce_url(admin_url('admin-post.php?action=grec_ga4_connect'),'grec_ga4_connect')).'">Connect Google read-only</a></p>'; }
-        if ($status['connected']) {
+        if ($status['configured']) {
             echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="grec_ga4_disconnect">';
-            wp_nonce_field('grec_ga4_disconnect'); submit_button('Disconnect local GA4 grant','secondary'); echo '</form>';
+            wp_nonce_field('grec_ga4_disconnect'); submit_button('Disconnect or cancel pending GA4 authorization','secondary'); echo '</form>';
+        }
+        if ($status['connected']) {
             echo '<form method="post">'; wp_nonce_field('grec_ga4_report','ga4_report_nonce');
             echo '<label>Report <select name="preset">';
             foreach (['discover','choices','scroll','path_choice','choice_location','events','landing','device','funnel'] as $preset) { echo '<option>'.esc_html($preset).'</option>'; }
@@ -87,13 +128,17 @@ final class GREC_GA4 {
         if (!preg_match('/^[1-9][0-9]{0,19}$/D',$p)||!preg_match('/^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$/D',$id)||strlen($id)>300||$secret===''||strlen($secret)>2048||preg_match('/[\x00-\x1f\x7f]/',$secret)) { self::notice('INVALID_CONFIGURATION'); }
         if (!defined('AUTH_KEY')||!defined('SECURE_AUTH_KEY')||strlen(AUTH_KEY)<32||strlen(SECURE_AUTH_KEY)<32||AUTH_KEY==='put your unique phrase here'||SECURE_AUTH_KEY==='put your unique phrase here') { self::notice('SECURE_WORDPRESS_KEYS_REQUIRED'); }
         $c=['property'=>$p,'client_id'=>$id,'client_secret'=>$secret];
-        if (!hash_equals(self::fingerprint($old),self::fingerprint($c))) { delete_option(self::GRANT); update_option(self::CFG,GREC_Secrets::seal($c),false); }
+        if (!hash_equals(self::fingerprint($old),self::fingerprint($c))) {
+            if (!self::invalidate_grant()) { self::notice('AUTHORIZATION_STATE_BUSY'); }
+            if (!update_option(self::CFG,GREC_Secrets::seal($c),false)) { self::notice('CONFIGURATION_SAVE_FAILED'); }
+        }
         self::notice('CONFIGURATION_SAVED');
     }
     public static function connect(): void {
         self::guard(); check_admin_referer('grec_ga4_connect'); $c=self::cfg(); if (!self::ready($c)) { self::notice('CONFIGURE_FIRST'); }
         $state=bin2hex(random_bytes(32)); $verifier=self::base64url(random_bytes(48));
-        set_transient('grec_ga4_state_'.hash('sha256',$state),['owner'=>get_current_user_id(),'config_hash'=>self::fingerprint($c),'verifier'=>$verifier],600);
+        $raw=self::grant_row(); if ($raw===null) { self::notice('AUTHORIZATION_STATE_UNAVAILABLE'); }
+        if (!set_transient('grec_ga4_state_'.hash('sha256',$state),['owner'=>get_current_user_id(),'config_hash'=>self::fingerprint($c),'verifier'=>$verifier,'grant_hash'=>hash('sha256',$raw)],600)) { self::notice('AUTHORIZATION_STATE_UNAVAILABLE'); }
         $url=add_query_arg(['client_id'=>$c['client_id'],'redirect_uri'=>self::redirect(),'response_type'=>'code','scope'=>self::SCOPE,'access_type'=>'offline','prompt'=>'consent','state'=>$state,'code_challenge'=>self::base64url(hash('sha256',$verifier,true)),'code_challenge_method'=>'S256'],self::AUTH_URL);
         wp_redirect($url,302,'Engagement Core GA4'); exit;
     }
@@ -102,6 +147,8 @@ final class GREC_GA4 {
         if (!preg_match('/^[a-f0-9]{64}$/D',$state)) { self::notice('INVALID_OAUTH_STATE'); }
         $key='grec_ga4_state_'.hash('sha256',$state); $s=get_transient($key);
         if (!delete_transient($key)||!is_array($s)||(int)($s['owner']??0)!==get_current_user_id()||!hash_equals(self::fingerprint($c),(string)($s['config_hash']??''))) { self::notice('EXPIRED_OR_MISMATCHED_OAUTH_STATE'); }
+        $raw=self::grant_raw();
+        if ($raw===null||!hash_equals(hash('sha256',$raw),(string)($s['grant_hash']??''))) { self::notice('AUTHORIZATION_SUPERSEDED'); }
         $code=(string)wp_unslash($_GET['code']??'');
         if (!self::ready($c)||isset($_GET['error'])||$code===''||strlen($code)>4096) { self::notice('AUTHORIZATION_CANCELLED'); }
         $t=self::token_request(['client_id'=>$c['client_id'],'client_secret'=>$c['client_secret'],'grant_type'=>'authorization_code','redirect_uri'=>self::redirect(),'code'=>$code,'code_verifier'=>$s['verifier']]);
@@ -109,11 +156,13 @@ final class GREC_GA4 {
         $streams=self::api_with_token(self::ADMIN.'v1beta/properties/'.$c['property'].'/dataStreams?pageSize=50',$t['access_token']);
         if (is_wp_error($streams)||!self::streams_match($streams,home_url('/'))) { self::notice('PROPERTY_SITE_BINDING_FAILED'); }
         if (!hash_equals(self::fingerprint($c),self::fingerprint(self::cfg()))) { self::notice('CONFIGURATION_CHANGED'); }
-        update_option(self::GRANT,GREC_Secrets::seal(['refresh_token'=>$t['refresh_token'],'config_hash'=>self::fingerprint($c),'scope'=>self::SCOPE]),false);
+        if (!self::complete_grant((string)$s['grant_hash'],['refresh_token'=>$t['refresh_token'],'config_hash'=>self::fingerprint($c),'scope'=>self::SCOPE])) { self::notice('AUTHORIZATION_SUPERSEDED'); }
         self::notice('CONNECTED_READONLY');
     }
     public static function disconnect(): void {
-        self::guard(); check_admin_referer('grec_ga4_disconnect'); delete_option(self::GRANT); self::notice('LOCAL_GRANT_REMOVED');
+        self::guard(); check_admin_referer('grec_ga4_disconnect');
+        if (!self::invalidate_grant()) { self::notice('AUTHORIZATION_STATE_BUSY'); }
+        self::notice('LOCAL_GRANT_REMOVED');
     }
     private static function scope_ok(array $t,bool $required): bool {
         if (!isset($t['scope'])) { return !$required; }
