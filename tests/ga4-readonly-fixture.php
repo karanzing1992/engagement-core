@@ -142,4 +142,30 @@ $before=invoke_grant_helper('cfg');
 $GLOBALS['opts']['grec_ga4_readonly_config']=GREC_Secrets::seal(array_merge($before,['property'=>'54321']));
 check(invoke_grant_helper('cfg')['property']==='54321','config re-read observes updated database value');
 $GLOBALS['opts']['grec_ga4_readonly_config']=GREC_Secrets::seal($before);
+// R3 review regressions.
+foreach (['/wood-fired-sauna-and-ice-bath-wellness-ritual/','/2026/11/post-name/','/1999/12/31/post-name/','/2026/','/2026'] as $route) {
+    check(GREC_GA4::safe_dimension('pagePath',$route)===$route,'normal long slug or date permalink preserved');
+}
+foreach (['/booking/1234/','/visit/2026/secret/','/2026/13/visit/','/2026/11/123456/','/visit/'.str_repeat('aB9-',12),'/visit/'.str_repeat('z',42),'/visit/'.str_repeat('aB9_',12)] as $route) {
+    check(GREC_GA4::safe_dimension('pagePath',$route)==='[redacted path]','numeric or opaque identifier still denied');
+}
+foreach ([null,42,'broken',['type'=>'WEB_DATA_STREAM','webStreamData'=>'bad'],['type'=>'WEB_DATA_STREAM','webStreamData'=>['defaultUri'=>[]]],['type'=>'WEB_DATA_STREAM','webStreamData'=>['defaultUri'=>42]]] as $stream) {
+    check(!GREC_GA4::streams_match(['dataStreams'=>[$stream]],'https://fixture.example/'),'malformed stream fails closed');
+}
+check(invoke_grant_helper('status_message','CONFIGURATION_SAVED')==='Configuration saved.','known admin status message');
+check(invoke_grant_helper('status_message','arbitrary injected status')==='','unknown admin status ignored');
+check(invoke_grant_helper('status_message',[])==='','non-string admin status ignored');
+$before=count($GLOBALS['calls']);
+$expired=hrtime(true)/1e9-1;
+$err=invoke_grant_helper('token_request',[],$expired);
+check(is_wp_error($err)&&$err->get_error_code()==='grec_ga4_time_budget','expired token budget denied');
+$err=invoke_grant_helper('api_with_token','https://analyticsdata.googleapis.com/fixture','synthetic',$expired);
+check(is_wp_error($err)&&$err->get_error_code()==='grec_ga4_time_budget','expired API budget denied');
+check(count($GLOBALS['calls'])===$before,'expired budget does not call network');
+check(invoke_grant_helper('remaining_timeout',hrtime(true)/1e9+100)===8,'individual timeout capped at eight seconds');
+check(invoke_grant_helper('remaining_timeout',hrtime(true)/1e9+2)<=2,'remaining budget constrains next request');
+foreach ($GLOBALS['calls'] as $call) {
+    if (($call[1]['timeout']??99)>8||($call[1]['timeout']??0)<1) { throw new Exception('HTTP timeout outside budget'); }
+}
+check(true,'all previous provider requests used bounded timeout');
 echo "TOTAL $passed passed\n";
