@@ -168,4 +168,15 @@ foreach ($GLOBALS['calls'] as $call) {
     if (($call[1]['timeout']??99)>8||($call[1]['timeout']??0)<1) { throw new Exception('HTTP timeout outside budget'); }
 }
 check(true,'all previous provider requests used bounded timeout');
+// R4: all path checks must inspect the same bounded-decoded representation.
+foreach (['1234','12345','123456'] as $id) {
+    $encoded=implode('',array_map(static function($c){return '%'.bin2hex($c);},str_split($id)));
+    for ($depth=1;$depth<=4;$depth++) {
+        check(GREC_GA4::safe_dimension('pagePath','/booking/'.$encoded.'/')==='[redacted path]','numeric ID rejected at encoding depth '.$depth);
+        $encoded=str_replace('%','%25',$encoded);
+    }
+}
+check(GREC_GA4::safe_dimension('pagePath','/2026/11/post-name/')==='/2026/11/post-name/','year exemption retained');
+check(GREC_GA4::safe_dimension('pagePath','/2026/11/%2531%2532%2533%2534/')==='[redacted path]','encoded ID after year still redacted');
+check(invoke_grant_helper('decode_bounded','%252531%252532%252533%252534')==='1234','shared decoder three passes');
 echo "TOTAL $passed passed\n";
