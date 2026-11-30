@@ -158,8 +158,12 @@ final class GREC_GA4 {
     }
     public static function save(): void {
         self::guard(); check_admin_referer('grec_ga4_save'); $old=self::cfg();
-        $p=trim((string)wp_unslash($_POST['property']??'')); $id=trim((string)wp_unslash($_POST['client_id']??''));
-        $secret=trim((string)wp_unslash($_POST['client_secret']??'')); if ($secret==='') { $secret=(string)($old['client_secret']??''); }
+        // Reject malformed arrays rather than coercing them to strings or reusing a saved secret.
+        foreach (['property','client_id','client_secret'] as $key) {
+            if (array_key_exists($key,$_POST)&&!is_string($_POST[$key])) { self::notice('INVALID_CONFIGURATION'); }
+        }
+        $p=trim(wp_unslash($_POST['property']??'')); $id=trim(wp_unslash($_POST['client_id']??''));
+        $secret=trim(wp_unslash($_POST['client_secret']??'')); if ($secret==='') { $secret=(string)($old['client_secret']??''); }
         if (!preg_match('/^[1-9][0-9]{0,19}$/D',$p)||!preg_match('/^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$/D',$id)||strlen($id)>300||$secret===''||strlen($secret)>2048||preg_match('/[\x00-\x1f\x7f]/',$secret)) { self::notice('INVALID_CONFIGURATION'); }
         if (!defined('AUTH_KEY')||!defined('SECURE_AUTH_KEY')||strlen(AUTH_KEY)<32||strlen(SECURE_AUTH_KEY)<32||AUTH_KEY==='put your unique phrase here'||SECURE_AUTH_KEY==='put your unique phrase here') { self::notice('SECURE_WORDPRESS_KEYS_REQUIRED'); }
         $c=['property'=>$p,'client_id'=>$id,'client_secret'=>$secret];
@@ -178,13 +182,16 @@ final class GREC_GA4 {
         wp_redirect($url,302,'Engagement Core GA4'); exit;
     }
     public static function callback(): void {
-        self::guard(); $c=self::cfg(); $state=(string)wp_unslash($_GET['state']??'');
+        self::guard(); $c=self::cfg();
+        if (!is_string($_GET['state']??null)) { self::notice('INVALID_OAUTH_STATE'); }
+        if (array_key_exists('code',$_GET)&&!is_string($_GET['code'])) { self::notice('AUTHORIZATION_CANCELLED'); }
+        $state=wp_unslash($_GET['state']);
         if (!preg_match('/^[a-f0-9]{64}$/D',$state)) { self::notice('INVALID_OAUTH_STATE'); }
         $key='grec_ga4_state_'.hash('sha256',$state); $sealed=get_transient($key); $s=is_string($sealed)?GREC_Secrets::open($sealed):[];
         if (!delete_transient($key)||!is_array($s)||(int)($s['owner']??0)!==get_current_user_id()||!hash_equals(self::fingerprint($c),(string)($s['config_hash']??''))) { self::notice('EXPIRED_OR_MISMATCHED_OAUTH_STATE'); }
         $raw=self::grant_raw();
         if ($raw===null||!hash_equals(hash('sha256',$raw),(string)($s['grant_hash']??''))) { self::notice('AUTHORIZATION_SUPERSEDED'); }
-        $code=(string)wp_unslash($_GET['code']??'');
+        $code=wp_unslash($_GET['code']??'');
         if (!self::ready($c)||isset($_GET['error'])||$code===''||strlen($code)>4096) { self::notice('AUTHORIZATION_CANCELLED'); }
         $deadline=self::deadline();
         $t=self::token_request(['client_id'=>$c['client_id'],'client_secret'=>$c['client_secret'],'grant_type'=>'authorization_code','redirect_uri'=>self::redirect(),'code'=>$code,'code_verifier'=>$s['verifier']],$deadline);
@@ -320,9 +327,14 @@ final class GREC_GA4 {
         $r['grec_provenance']=['preset'=>$p,'dates'=>$dates,'offset'=>$offset,'source'=>'GA4 Data API','url_values_redacted'=>true,'rows_not_reaggregated'=>true,'not_a_sequential_funnel'=>true];
         return $r;
     }
-    private static function sensitive_value(string $v): bool {
-        // Decode nested percent encodings before screening; do not emit decoded values.
+    private static function decode_bounded(string $v): string {
+        // Decode at most three levels; callers reject residual encoded bytes.
         for ($i=0;$i<3;$i++) { $next=rawurldecode($v); if ($next===$v) { break; } $v=$next; }
+        return $v;
+    }
+    private static function sensitive_value(string $v): bool {
+        // Screen the same decoded representation as the numeric-path check.
+        $v=self::decode_bounded($v);
         if (preg_match('/%[0-9a-f]{2}/i',$v)) { return true; }
         if (!preg_match('//u',$v)||preg_match('~[\x00-\x1f\x7f<>@]|https?://|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}|[a-f0-9]{32,}|(?:\+?\d[\s().-]*){7,}~i',$v)) { return true; }
         // Preserve ordinary lowercase word slugs; keep mixed-case/digit and opaque long tokens redacted.
@@ -349,7 +361,7 @@ final class GREC_GA4 {
             if (isset($p['host'])&&strtolower($p['host'])!==strtolower($home['host']??'')) { return '[external destination]'; }
             if ($path===''||$path[0]!=='/') { return '[redacted path]'; }
             if (preg_match('~/(checkout|cart|my-account|staff-booking|self-check-in|pos)(?:/|$)~i',$path,$m)) { return '/'.strtolower($m[1]).'/'; }
-            $numeric_path=rawurldecode($path);
+            $numeric_path=self::decode_bounded($path);
             // Exempt only a leading plausible year followed by a calendar month or end of path.
             $numeric_path=preg_replace('~^/(?:19|20)\d{2}(?=/(?:0[1-9]|1[0-2])(?:/|$)|/?$)~','/year',$numeric_path);
             if (self::sensitive_value($path)||preg_match('~/\d{4,}(?:/|$)~',$numeric_path)) { return '[redacted path]'; }
