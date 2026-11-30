@@ -12,6 +12,8 @@ final class GREC_GA4 {
     private const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
     private const DATA = 'https://analyticsdata.googleapis.com/';
     private const ADMIN = 'https://analyticsadmin.googleapis.com/';
+    private const HTTP_TIMEOUT = 8;
+    private const HTTP_BUDGET = 20;
     public static function init(): void {
         add_action('admin_menu', [__CLASS__, 'menu']);
         add_action('admin_post_grec_ga4_save', [__CLASS__, 'save']);
@@ -71,6 +73,27 @@ final class GREC_GA4 {
     private static function notice(string $code): void {
         wp_safe_redirect(add_query_arg('ga4_status',$code,admin_url('admin.php?page=grec-ga4'))); exit;
     }
+    private static function status_message($code): string {
+        $messages=[
+            'INVALID_CONFIGURATION'=>'Check the property ID and OAuth client configuration.',
+            'SECURE_WORDPRESS_KEYS_REQUIRED'=>'Secure WordPress keys are required.',
+            'AUTHORIZATION_STATE_BUSY'=>'Authorization state changed. Please retry.',
+            'CONFIGURATION_SAVE_FAILED'=>'Configuration could not be saved.',
+            'CONFIGURATION_SAVED'=>'Configuration saved.',
+            'CONFIGURE_FIRST'=>'Save the GA4 configuration first.',
+            'AUTHORIZATION_STATE_UNAVAILABLE'=>'Authorization could not be started.',
+            'INVALID_OAUTH_STATE'=>'Invalid OAuth state.',
+            'EXPIRED_OR_MISMATCHED_OAUTH_STATE'=>'OAuth state expired or did not match.',
+            'AUTHORIZATION_SUPERSEDED'=>'Authorization was superseded.',
+            'AUTHORIZATION_CANCELLED'=>'Authorization cancelled.',
+            'READONLY_GRANT_REQUIRED'=>'A valid read-only grant is required.',
+            'PROPERTY_SITE_BINDING_FAILED'=>'Property could not be verified for this site.',
+            'CONFIGURATION_CHANGED'=>'Configuration changed during authorization.',
+            'CONNECTED_READONLY'=>'Read-only connection completed.',
+            'LOCAL_GRANT_REMOVED'=>'Local authorization removed.',
+        ];
+        return is_string($code)?($messages[$code]??''):'';
+    }
     private static function err(string $code,string $message,int $status=400): WP_Error {
         return new WP_Error('grec_ga4_'.$code,$message,['status'=>$status]);
     }
@@ -95,7 +118,8 @@ final class GREC_GA4 {
         self::guard(); $c=self::cfg(); $status=self::status();
         echo '<div class="wrap"><h1>Engagement Core — GA4 behaviour</h1><p>Read-only reporting. Existing Site Kit and tracking tags stay unchanged.</p>';
         echo '<p>Connection: '.esc_html($status['connected']?'Connected':'Not connected').'</p>';
-        if (isset($_GET['ga4_status'])) { echo '<p>'.esc_html(sanitize_text_field(wp_unslash($_GET['ga4_status']))).'</p>'; }
+        $message=self::status_message(isset($_GET['ga4_status'])&&is_string($_GET['ga4_status'])?wp_unslash($_GET['ga4_status']):null);
+        if ($message!=='') { echo '<p>Action result: '.esc_html($message).'</p>'; }
         echo '<p>Enable Analytics Data API and Analytics Admin API in the approved Google Cloud project. Authorized redirect URI: <code>'.esc_html(self::redirect()).'</code></p>';
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="grec_ga4_save">';
         wp_nonce_field('grec_ga4_save');
@@ -109,14 +133,22 @@ final class GREC_GA4 {
             wp_nonce_field('grec_ga4_disconnect'); submit_button('Disconnect or cancel pending GA4 authorization','secondary'); echo '</form>';
         }
         if ($status['connected']) {
+            $choices=['discover','choices','scroll','path_choice','choice_location','events','landing','device','funnel'];
+            $i=['preset'=>'discover','start_date'=>gmdate('Y-m-d',time()-31*86400),'end_date'=>gmdate('Y-m-d',time()-86400)];
+            $submitted=isset($_POST['ga4_report_nonce']);
+            if ($submitted) {
+                check_admin_referer('grec_ga4_report','ga4_report_nonce');
+                foreach (array_keys($i) as $key) {
+                    $value=$_POST[$key]??null;
+                    $i[$key]=is_string($value)?sanitize_text_field(wp_unslash($value)):'';
+                }
+            }
             echo '<form method="post">'; wp_nonce_field('grec_ga4_report','ga4_report_nonce');
             echo '<label>Report <select name="preset">';
-            foreach (['discover','choices','scroll','path_choice','choice_location','events','landing','device','funnel'] as $preset) { echo '<option>'.esc_html($preset).'</option>'; }
-            echo '</select></label> <label>Start <input type="date" name="start_date" value="'.esc_attr(gmdate('Y-m-d',time()-31*86400)).'"></label> <label>End <input type="date" name="end_date" value="'.esc_attr(gmdate('Y-m-d',time()-86400)).'"></label>';
+            foreach ($choices as $preset) { echo '<option value="'.esc_attr($preset).'"'.selected($i['preset'],$preset,false).'>'.esc_html($preset).'</option>'; }
+            echo '</select></label> <label>Start <input type="date" name="start_date" value="'.esc_attr($i['start_date']).'"></label> <label>End <input type="date" name="end_date" value="'.esc_attr($i['end_date']).'"></label>';
             submit_button('Read historical report'); echo '</form>';
-            if (isset($_POST['ga4_report_nonce'])) {
-                check_admin_referer('grec_ga4_report','ga4_report_nonce');
-                $i=['preset'=>sanitize_key(wp_unslash($_POST['preset']??'')),'start_date'=>sanitize_text_field(wp_unslash($_POST['start_date']??'')),'end_date'=>sanitize_text_field(wp_unslash($_POST['end_date']??''))];
+            if ($submitted) {
                 $r=$i['preset']==='discover'?self::discover():($i['preset']==='funnel'?self::funnel($i):self::report($i));
                 echo '<pre style="white-space:pre-wrap">'.esc_html(is_wp_error($r)?$r->get_error_message():wp_json_encode($r,JSON_PRETTY_PRINT)).'</pre>';
             }
@@ -154,9 +186,10 @@ final class GREC_GA4 {
         if ($raw===null||!hash_equals(hash('sha256',$raw),(string)($s['grant_hash']??''))) { self::notice('AUTHORIZATION_SUPERSEDED'); }
         $code=(string)wp_unslash($_GET['code']??'');
         if (!self::ready($c)||isset($_GET['error'])||$code===''||strlen($code)>4096) { self::notice('AUTHORIZATION_CANCELLED'); }
-        $t=self::token_request(['client_id'=>$c['client_id'],'client_secret'=>$c['client_secret'],'grant_type'=>'authorization_code','redirect_uri'=>self::redirect(),'code'=>$code,'code_verifier'=>$s['verifier']]);
+        $deadline=self::deadline();
+        $t=self::token_request(['client_id'=>$c['client_id'],'client_secret'=>$c['client_secret'],'grant_type'=>'authorization_code','redirect_uri'=>self::redirect(),'code'=>$code,'code_verifier'=>$s['verifier']],$deadline);
         if (is_wp_error($t)||empty($t['refresh_token'])||!self::scope_ok($t,true)) { self::notice('READONLY_GRANT_REQUIRED'); }
-        $streams=self::api_with_token(self::ADMIN.'v1beta/properties/'.$c['property'].'/dataStreams?pageSize=50',$t['access_token']);
+        $streams=self::api_with_token(self::ADMIN.'v1beta/properties/'.$c['property'].'/dataStreams?pageSize=50',$t['access_token'],$deadline);
         if (is_wp_error($streams)||!self::streams_match($streams,home_url('/'))) { self::notice('PROPERTY_SITE_BINDING_FAILED'); }
         if (!hash_equals(self::fingerprint($c),self::fingerprint(self::cfg()))) { self::notice('CONFIGURATION_CHANGED'); }
         if (!self::complete_grant((string)$s['grant_hash'],['refresh_token'=>$t['refresh_token'],'config_hash'=>self::fingerprint($c),'scope'=>self::SCOPE])) { self::notice('AUTHORIZATION_SUPERSEDED'); }
@@ -175,31 +208,41 @@ final class GREC_GA4 {
         if (!empty($data['nextPageToken'])||empty($data['dataStreams'])||!is_array($data['dataStreams'])) { return false; }
         $a=wp_parse_url($site); if (!is_array($a)||($a['scheme']??'')!=='https'||empty($a['host'])) { return false; }
         foreach ($data['dataStreams'] as $s) {
-            if (($s['type']??'')!=='WEB_DATA_STREAM') { return false; }
-            $b=wp_parse_url($s['webStreamData']['defaultUri']??'');
+            if (!is_array($s)||($s['type']??'')!=='WEB_DATA_STREAM'||!is_array($s['webStreamData']??null)||!is_string($s['webStreamData']['defaultUri']??null)) { return false; }
+            $b=wp_parse_url($s['webStreamData']['defaultUri']);
             if (!is_array($b)||($b['scheme']??'')!=='https'||strtolower($b['host']??'')!==strtolower($a['host'])||($b['port']??443)!==($a['port']??443)||isset($b['user'])||isset($b['pass'])) { return false; }
         }
         return true;
     }
-    private static function token_request(array $body) {
-        $r=wp_remote_post(self::TOKEN_URL,['timeout'=>15,'redirection'=>0,'limit_response_size'=>65536,'body'=>$body]);
+    // A monotonic operation deadline bounds all sequential requests without caching grants or origin checks.
+    private static function deadline(): float { return hrtime(true)/1e9+self::HTTP_BUDGET; }
+    private static function remaining_timeout(float $deadline): int {
+        return max(0,min(self::HTTP_TIMEOUT,(int)floor($deadline-hrtime(true)/1e9)));
+    }
+    private static function token_request(array $body,float $deadline) {
+        $timeout=self::remaining_timeout($deadline);
+        if (!$timeout) { return self::err('time_budget','GA4 request time budget exhausted.',504); }
+        $r=wp_remote_post(self::TOKEN_URL,['timeout'=>$timeout,'redirection'=>0,'limit_response_size'=>65536,'body'=>$body]);
         if (is_wp_error($r)||wp_remote_retrieve_response_code($r)!==200) { return self::err('token_failed','Google token exchange or refresh failed.',502); }
         $v=json_decode(wp_remote_retrieve_body($r),true);
         return is_array($v)&&is_string($v['access_token']??null)&&$v['access_token']!==''?$v:self::err('invalid_token','Google did not return a valid access token.',502);
     }
     private static function access() {
+        $deadline=self::deadline();
         $c=self::cfg(); $g=self::grant();
         if (!self::ready($c)||empty($g['refresh_token'])||($g['scope']??'')!==self::SCOPE||!hash_equals(self::fingerprint($c),(string)($g['config_hash']??''))) { return self::err('not_connected','Connect the same-site GA4 property in Engagement Core first.',403); }
-        $t=self::token_request(['client_id'=>$c['client_id'],'client_secret'=>$c['client_secret'],'grant_type'=>'refresh_token','refresh_token'=>$g['refresh_token']]);
+        $t=self::token_request(['client_id'=>$c['client_id'],'client_secret'=>$c['client_secret'],'grant_type'=>'refresh_token','refresh_token'=>$g['refresh_token']],$deadline);
         if (is_wp_error($t)) { return $t; }
         if (!self::scope_ok($t,false)||!hash_equals(self::fingerprint($c),self::fingerprint(self::cfg()))||!hash_equals(self::fingerprint($g),self::fingerprint(self::grant()))) { return self::err('grant_changed','GA4 grant changed or was disconnected.',403); }
-        $streams=self::api_with_token(self::ADMIN.'v1beta/properties/'.$c['property'].'/dataStreams?pageSize=50',$t['access_token']);
+        $streams=self::api_with_token(self::ADMIN.'v1beta/properties/'.$c['property'].'/dataStreams?pageSize=50',$t['access_token'],$deadline);
         if (is_wp_error($streams)||!self::streams_match($streams,home_url('/'))) { return self::err('property_binding','Configured GA4 property is not exclusively bound to this site.',403); }
         if (!hash_equals(self::fingerprint($c),self::fingerprint(self::cfg()))||!hash_equals(self::fingerprint($g),self::fingerprint(self::grant()))) { return self::err('grant_changed','GA4 grant changed or was disconnected.',403); }
-        return ['token'=>$t['access_token'],'property'=>$c['property']];
+        return ['token'=>$t['access_token'],'property'=>$c['property'],'deadline'=>$deadline,'config_hash'=>self::fingerprint($c),'grant_hash'=>self::fingerprint($g)];
     }
-    private static function api_with_token(string $url,string $token,$body=null) {
-        $args=['timeout'=>20,'redirection'=>0,'limit_response_size'=>2097152,'headers'=>['Authorization'=>'Bearer '.$token,'Accept'=>'application/json']];
+    private static function api_with_token(string $url,string $token,float $deadline,$body=null) {
+        $timeout=self::remaining_timeout($deadline);
+        if (!$timeout) { return self::err('time_budget','GA4 request time budget exhausted.',504); }
+        $args=['timeout'=>$timeout,'redirection'=>0,'limit_response_size'=>2097152,'headers'=>['Authorization'=>'Bearer '.$token,'Accept'=>'application/json']];
         if ($body!==null) { $args['method']='POST'; $args['headers']['Content-Type']='application/json'; $args['body']=wp_json_encode($body); }
         $r=wp_remote_request($url,$args); if (is_wp_error($r)) { return self::err('network','Google reporting request failed.',502); }
         $code=wp_remote_retrieve_response_code($r); if ($code<200||$code>=300) { return self::err('google_'.$code,'Google reporting API returned HTTP '.$code.'.',502); }
@@ -211,7 +254,10 @@ final class GREC_GA4 {
             'funnel'=>self::DATA.'v1alpha/properties/%s:runFunnelReport','retention'=>self::ADMIN.'v1beta/properties/%s/dataRetentionSettings',
             'links'=>self::ADMIN.'v1alpha/properties/%s/bigQueryLinks?pageSize=50'];
         if (!isset($map[$operation])) { return self::err('operation','Unsupported operation.'); }
-        return self::api_with_token(sprintf($map[$operation],$a['property']),$a['token'],$body);
+        if (!hash_equals($a['config_hash'],self::fingerprint(self::cfg()))||!hash_equals($a['grant_hash'],self::fingerprint(self::grant()))) { return self::err('grant_changed','GA4 grant changed or was disconnected.',403); }
+        $r=self::api_with_token(sprintf($map[$operation],$a['property']),$a['token'],$a['deadline'],$body);
+        if (!hash_equals($a['config_hash'],self::fingerprint(self::cfg()))||!hash_equals($a['grant_hash'],self::fingerprint(self::grant()))) { return self::err('grant_changed','GA4 grant changed or was disconnected.',403); }
+        return $r;
     }
     public static function discover($input=[]) {
         if (!self::allowed()) { return self::err('forbidden','Administrator access required.',403); }
@@ -278,7 +324,13 @@ final class GREC_GA4 {
         // Decode nested percent encodings before screening; do not emit decoded values.
         for ($i=0;$i<3;$i++) { $next=rawurldecode($v); if ($next===$v) { break; } $v=$next; }
         if (preg_match('/%[0-9a-f]{2}/i',$v)) { return true; }
-        return !preg_match('//u',$v) || (bool)preg_match('~[\x00-\x1f\x7f<>@]|https?://|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}|[a-f0-9]{32,}|[A-Za-z0-9_-]{40,}|(?:\+?\d[\s().-]*){7,}~i',$v);
+        if (!preg_match('//u',$v)||preg_match('~[\x00-\x1f\x7f<>@]|https?://|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}|[a-f0-9]{32,}|(?:\+?\d[\s().-]*){7,}~i',$v)) { return true; }
+        // Preserve ordinary lowercase word slugs; keep mixed-case/digit and opaque long tokens redacted.
+        preg_match_all('~[A-Za-z0-9_-]{40,}~',$v,$matches);
+        foreach ($matches[0] as $token) {
+            if (!preg_match('~^[a-z]+(?:-[a-z]+)+$~D',$token)) { return true; }
+        }
+        return false;
     }
     private static function truncate_utf8(string $v): string {
         if (!preg_match('//u',$v)) { return '[redacted]'; }
@@ -297,7 +349,10 @@ final class GREC_GA4 {
             if (isset($p['host'])&&strtolower($p['host'])!==strtolower($home['host']??'')) { return '[external destination]'; }
             if ($path===''||$path[0]!=='/') { return '[redacted path]'; }
             if (preg_match('~/(checkout|cart|my-account|staff-booking|self-check-in|pos)(?:/|$)~i',$path,$m)) { return '/'.strtolower($m[1]).'/'; }
-            if (self::sensitive_value($path)||preg_match('~/\d{4,}(?:/|$)~',rawurldecode($path))) { return '[redacted path]'; }
+            $numeric_path=rawurldecode($path);
+            // Exempt only a leading plausible year followed by a calendar month or end of path.
+            $numeric_path=preg_replace('~^/(?:19|20)\d{2}(?=/(?:0[1-9]|1[0-2])(?:/|$)|/?$)~','/year',$numeric_path);
+            if (self::sensitive_value($path)||preg_match('~/\d{4,}(?:/|$)~',$numeric_path)) { return '[redacted path]'; }
             return self::truncate_utf8($path);
         }
         if (strpos($v,'?')!==false||self::sensitive_value($v)) { return '[redacted label]'; }
@@ -321,7 +376,7 @@ final class GREC_GA4 {
     }
     public static function abilities(): void {
         if (!function_exists('wp_register_ability')) { return; }
-        $dates=['start_date'=>['type'=>'string'],'end_date'=>['type'=>'string']];
+        $dates=['start_date'=>['type'=>'string','pattern'=>'^\d{4}-\d{2}-\d{2}$'],'end_date'=>['type'=>'string','pattern'=>'^\d{4}-\d{2}-\d{2}$']];
         $defs=[
             'ga4-status'=>['GA4 connection status','status',[]],
             'ga4-discover'=>['GA4 custom dimensions, retention and export-link discovery','discover',[]],
