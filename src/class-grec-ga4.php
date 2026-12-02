@@ -376,33 +376,7 @@ final class GREC_GA4 {
         $a=self::access(); if (is_wp_error($a)) { return $a; }
         $steps=[['name'=>'Homepage viewed','filterExpression'=>['andGroup'=>['expressions'=>[
             ['funnelEventFilter'=>['eventName'=>'page_view']],
-            ['funnelFieldFilter'=>['fieldName'=>'pagePathPlusQueryString','stringFilter'=>['matchType'=>'FULL_REGEXP','value'=>'^/([?].*)?]
-        ]]]]];
-        foreach (['book_now_click'=>'Booking action','begin_checkout'=>'Checkout started','purchase'=>'Purchase recorded'] as $event=>$label) {
-            $steps[]=['name'=>$label,'isDirectlyFollowedBy'=>false,'filterExpression'=>['funnelEventFilter'=>['eventName'=>$event]]];
-        }
-        $r=self::property_api($a,'funnel',['dateRanges'=>$dates,'funnel'=>['isOpenFunnel'=>false,'steps'=>$steps],
-            'funnelBreakdown'=>['breakdownDimension'=>['name'=>'deviceCategory']]]);
-        if (is_wp_error($r)) { return $r; }
-        $r['grec_provenance']=['source'=>'GA4 native funnel (v1alpha)','dates'=>$dates,'closed_funnel'=>true,'allows_intervening_events'=>true,'not_same_session_guaranteed'=>true,'purchase_not_reconciled_to_woocommerce'=>true]; return $r;
-    }
-    public static function abilities(): void {
-        if (!function_exists('wp_register_ability')) { return; }
-        $dates=['start_date'=>['type'=>'string','pattern'=>'^\d{4}-\d{2}-\d{2}$'],'end_date'=>['type'=>'string','pattern'=>'^\d{4}-\d{2}-\d{2}$']];
-        $defs=[
-            'ga4-status'=>['GA4 connection status','status',[]],
-            'ga4-discover'=>['GA4 custom dimensions, retention and export-link discovery','discover',[]],
-            'ga4-report'=>['GA4 bounded historical aggregate report','report',['type'=>'object','properties'=>array_merge($dates,['preset'=>['type'=>'string','enum'=>array_keys(self::presets())],'offset'=>['type'=>'integer','minimum'=>0,'maximum'=>10000]]),'additionalProperties'=>false]],
-            'ga4-funnel'=>['GA4 native homepage booking funnel (preview API)','funnel',['type'=>'object','properties'=>$dates,'additionalProperties'=>false]],
-        ];
-        foreach ($defs as $slug=>$d) {
-            $args=['label'=>$d[0],'description'=>$d[0].'. Independent read-only Google grant; no credentials, raw user identifiers or property changes.','category'=>'wp-control','execute_callback'=>[__CLASS__,$d[1]],'permission_callback'=>[__CLASS__,'allowed'],
-                'meta'=>['public'=>true,'show_in_rest'=>true,'mcp'=>['public'=>true],'annotations'=>['readonly'=>true,'destructive'=>false,'idempotent'=>true]]];
-            $args['input_schema']=$d[2]?:['type'=>'object','properties'=>(object)[],'additionalProperties'=>false]; wp_register_ability('wp-control/'.$slug,$args);
-        }
-    }
-}
-,'caseSensitive'=>true]]]
+            ['funnelFieldFilter'=>['fieldName'=>'pagePathPlusQueryString','stringFilter'=>['matchType'=>'FULL_REGEXP','value'=>'^/([?].*)?$','caseSensitive'=>true]]]
         ]]]]];
         foreach (['book_now_click'=>'Booking action','begin_checkout'=>'Checkout started','purchase'=>'Purchase recorded'] as $event=>$label) {
             $steps[]=['name'=>$label,'isDirectlyFollowedBy'=>false,'filterExpression'=>['funnelEventFilter'=>['eventName'=>$event]]];
