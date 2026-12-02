@@ -376,7 +376,7 @@ final class GREC_GA4 {
         $a=self::access(); if (is_wp_error($a)) { return $a; }
         $steps=[['name'=>'Homepage viewed','filterExpression'=>['andGroup'=>['expressions'=>[
             ['funnelEventFilter'=>['eventName'=>'page_view']],
-            ['funnelFieldFilter'=>['fieldName'=>'pagePath','stringFilter'=>['matchType'=>'EXACT','value'=>'/','caseSensitive'=>true]]]
+            ['funnelFieldFilter'=>['fieldName'=>'pagePathPlusQueryString','stringFilter'=>['matchType'=>'FULL_REGEXP','value'=>'^/([?].*)?$','caseSensitive'=>true]]]
         ]]]]];
         foreach (['book_now_click'=>'Booking action','begin_checkout'=>'Checkout started','purchase'=>'Purchase recorded'] as $event=>$label) {
             $steps[]=['name'=>$label,'isDirectlyFollowedBy'=>false,'filterExpression'=>['funnelEventFilter'=>['eventName'=>$event]]];

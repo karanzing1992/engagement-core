@@ -87,6 +87,12 @@ check($r['bigquery_links']['count']===1&&!$r['bigquery_links']['historical_table
 $r=GREC_GA4::funnel();check(!is_wp_error($r)&&$r['grec_provenance']['closed_funnel'],'native funnel fixture');
 $last=end($GLOBALS['calls']);$body=json_decode($last[1]['body'],true);
 check(count($body['funnel']['steps'])===4&&!$body['funnel']['isOpenFunnel'],'fixed ordered funnel');
+$homepage=$body['funnel']['steps'][0]['filterExpression']['andGroup']['expressions'][1]['funnelFieldFilter'];
+check($homepage['fieldName']==='pagePathPlusQueryString'&&$homepage['stringFilter']['matchType']==='FULL_REGEXP','exploration-supported homepage filter');
+$homepagePattern='~'.$homepage['stringFilter']['value'].'~D';
+foreach (['/','/?utm_source=qa','/?'] as $path) { check(preg_match($homepagePattern,$path)===1,'homepage query semantics preserved'); }
+foreach (['/book/','/foo?next=/','//external','/foo','/?x=1'.chr(10).'/foo'] as $path) { check(preg_match($homepagePattern,$path)===0,'non-homepage path rejected'); }
+
 $GLOBALS['scope']='https://www.googleapis.com/auth/analytics.edit';
 check(is_wp_error(GREC_GA4::report()),'write scope rejected');
 $GLOBALS['scope']='https://www.googleapis.com/auth/analytics.readonly';
