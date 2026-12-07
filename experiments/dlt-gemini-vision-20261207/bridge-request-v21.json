@@ -1,92 +1,156 @@
 {
   "schema": "trusted-dlt-vision-request-v2.1",
   "project": "delulutech-corporate",
-  "site_sha256": "2eabc63610775cd4b62c8e14f114414e3eaa4bec2bf1156552b3e8d3cade4e86",
-  "qa_receipt_sha256": "46502c045d2e858428abd57ca7906de3515d94e0b2b12940504eac7669e44e8b",
-  "mode": "review_blob",
+  "site_sha256": "f42472ba751ec6adffb9a00f562129887070d1e4e8233ed9226b78f3f2c5753e",
+  "qa_receipt_sha256": "4f21ebbbb38c26a0b2d89d861f59d230ab69cc67390dc5b21bcf13b3874c0f71",
+  "mode": "recipient_only",
   "expected_images": 14,
   "expected_shots": [
     {
-      "page": "guide-day.html",
+      "page": "home-day.html",
+      "route": "/",
       "width": 390,
-      "sha256": "1d81215fa6ae061a5ecb89a8af9b278b237674340f13f428be06e0724233bb95"
-    },
-    {
-      "page": "guide-day.html",
-      "width": 1440,
-      "sha256": "b957219a49a5e5cd664538cfa495b2206bd4b31a518e9a0ad5f7fa536bf3d1b6"
+      "name": "home-day-390.png",
+      "theme": "day",
+      "title": "Delulu Tech \u2014 Independent Creative Technology Studio",
+      "h1": "Reality could use a little delulu.",
+      "overflow": 0,
+      "broken": 0,
+      "sha256": "b3e388d76ce4ec11918ad5848aecec5a40fc2cb6458f5308055a80498477b792"
     },
     {
       "page": "home-day.html",
-      "width": 390,
-      "sha256": "d4d01334b7040df254b628d94250c6bc45d5eb651697cadd22ebd949b0d08fd6"
-    },
-    {
-      "page": "home-day.html",
+      "route": "/",
       "width": 1440,
-      "sha256": "578393d39371a0efc34fb49370eb65a57e47926b80e0b7fcda7ee998a8ec10e4"
-    },
-    {
-      "page": "overview-dawn.html",
-      "width": 390,
-      "sha256": "8a9158f1fd5c25005fae164780c7ed24827c480447c0f408d79241b241728b1f"
-    },
-    {
-      "page": "overview-dawn.html",
-      "width": 1440,
-      "sha256": "d9a92df73fc7e862c05774f03d30a87cf02e650329a7707c60d2c798b5897d72"
+      "name": "home-day-1440.png",
+      "theme": "day",
+      "title": "Delulu Tech \u2014 Independent Creative Technology Studio",
+      "h1": "Reality could use a little delulu.",
+      "overflow": 0,
+      "broken": 0,
+      "sha256": "8ff36c8f02f513445fd098d5f687d9437c5350a7aeddf0e80f13c1cf3488980b"
     },
     {
       "page": "overview-day.html",
+      "route": "/ai-sense",
       "width": 390,
-      "sha256": "6432a5914e314549e75494c2cd47e39ef36532983d843103cacbf5006055f3b3"
+      "name": "overview-day-390.png",
+      "theme": "day",
+      "title": "AI Sense \u2014 GEO and SEO content readiness | Delulu Tech",
+      "h1": "Make your contenteasier to discover.",
+      "overflow": 0,
+      "broken": 0,
+      "sha256": "4e30286de5f590050fe15ee3c713863eb924cfa491cdc4e60d56c28376254ca4"
     },
     {
       "page": "overview-day.html",
+      "route": "/ai-sense",
       "width": 1440,
-      "sha256": "f6701d907db3d6e177c2a82ac1c7e4f7d4696873d0c495a5b0d7c5cff4ae09dd"
+      "name": "overview-day-1440.png",
+      "theme": "day",
+      "title": "AI Sense \u2014 GEO and SEO content readiness | Delulu Tech",
+      "h1": "Make your contenteasier to discover.",
+      "overflow": 0,
+      "broken": 0,
+      "sha256": "f2d0d20544d78674fc3a77ef8b629350658cf22a50a50bd5b05e0475c9aef9b2"
     },
     {
-      "page": "overview-dusk.html",
+      "page": "guide-day.html",
+      "route": "/ai-sense/getting-started",
       "width": 390,
-      "sha256": "32c9f04d69a144a32a05977f2d1565ee2ec69fe61423a3e69ddbd8f382dc0221"
+      "name": "guide-day-390.png",
+      "theme": "day",
+      "title": "Getting started with AI Sense | Delulu Tech",
+      "h1": "Your first content audit",
+      "overflow": 0,
+      "broken": 0,
+      "sha256": "6453cc2d50e72cdbca7f154f51882eeb214d52d2649d4e5aa1d9e26e5f195ee5"
     },
     {
-      "page": "overview-dusk.html",
+      "page": "guide-day.html",
+      "route": "/ai-sense/getting-started",
       "width": 1440,
-      "sha256": "28a969f1055dd3f33bf9e7f00dc8dc06b968d94787a676e8b15ca1b9c13035cc"
-    },
-    {
-      "page": "overview-night.html",
-      "width": 390,
-      "sha256": "2c0520aab94774ed6172d28bbc522cf55aaf379d6e129109acaa7b6f24883773"
-    },
-    {
-      "page": "overview-night.html",
-      "width": 1440,
-      "sha256": "9cac849bb1fc103338a8138d841fbed9cca149606ac09e0a721b02a1e810ccdc"
+      "name": "guide-day-1440.png",
+      "theme": "day",
+      "title": "Getting started with AI Sense | Delulu Tech",
+      "h1": "Your first content audit",
+      "overflow": 0,
+      "broken": 0,
+      "sha256": "f329a3ea94af368c747c8c0abd4a284b6ec9cf90ef948a846157c3c23c2ee2dc"
     },
     {
       "page": "releases-day.html",
+      "route": "/ai-sense/releases",
       "width": 390,
-      "sha256": "8ef8e3fd0ac68476f978c11456ee34ebe75bfd52bcf7d35c7dfaf9168f3dea94"
+      "name": "releases-day-390.png",
+      "theme": "day",
+      "title": "AI Sense release notes | Delulu Tech",
+      "h1": "AI Sense R1.5.2",
+      "overflow": 0,
+      "broken": 0,
+      "sha256": "688b91d280e02388acbae4885bb7be55afc4ad4e99a0a7fc82a8c7d99586e912"
     },
     {
       "page": "releases-day.html",
+      "route": "/ai-sense/releases",
       "width": 1440,
-      "sha256": "7fae046ba3b0bca32805e3289e888e73561d59e94f2ce0947df5db9706666d61"
+      "name": "releases-day-1440.png",
+      "theme": "day",
+      "title": "AI Sense release notes | Delulu Tech",
+      "h1": "AI Sense R1.5.2",
+      "overflow": 0,
+      "broken": 0,
+      "sha256": "d2d6950cf3e6ff6cc89d1830ffc41eee8c05eae956a6aa1194c108ce8532c0cd"
+    },
+    {
+      "page": "overview-night.html",
+      "route": "/ai-sense",
+      "width": 390,
+      "name": "overview-night-390.png",
+      "theme": "night",
+      "sha256": "d7c9622921ecdbbd5d6404ca1725105d0719e76e7296b04887effd1ad1ecdac6"
+    },
+    {
+      "page": "overview-dawn.html",
+      "route": "/ai-sense",
+      "width": 390,
+      "name": "overview-dawn-390.png",
+      "theme": "dawn",
+      "sha256": "52ace55920a3ef3ca62293b53437fadc724202a45ef1ce9dd4c25d4ef4bb999b"
+    },
+    {
+      "page": "overview-dusk.html",
+      "route": "/ai-sense",
+      "width": 390,
+      "name": "overview-dusk-390.png",
+      "theme": "dusk",
+      "sha256": "3d4d751eab72bdc15da609fa6bb9fa77ac00014c83dda07b74b56f24c65325e6"
+    },
+    {
+      "page": "overview-night.html",
+      "route": "/ai-sense",
+      "width": 1440,
+      "name": "overview-night-1440.png",
+      "theme": "night",
+      "sha256": "0316e99445270f4d941d7258706998784b2536e9f580aff59b959dca5515322c"
+    },
+    {
+      "page": "overview-dawn.html",
+      "route": "/ai-sense",
+      "width": 1440,
+      "name": "overview-dawn-1440.png",
+      "theme": "dawn",
+      "sha256": "044a86511ba329c8c8d2c86af60fcc4304f3bc90f23982455a0c9995367b8e8b"
+    },
+    {
+      "page": "overview-dusk.html",
+      "route": "/ai-sense",
+      "width": 1440,
+      "name": "overview-dusk-1440.png",
+      "theme": "dusk",
+      "sha256": "20f5869f8e29005fafc59033fd9c527f282bb8b2a9775be780319004532fa091"
     }
   ],
-  "receipt_public_b64": "FfWMNZced5noRaLhxjjBglwyh5ZhcLCLi/aMcN8O9Aw=",
-  "release_authorized": false,
-  "blob_shas": [
-    "05429fde8332855fc98c3a8cb792c25953cbc6e1",
-    "81a4a4ea06a77ff5b08e3dada5fe0ab5ed0cded3",
-    "ee3e17c3e254a277f4888c22fd00d6c783215efc",
-    "1f853766db87880b8ae73daedae70cec8ad84e99",
-    "03187a3ffd4d24e6affcbc3cdb3862e08626501d",
-    "37c77ef7c1c61daca6f23b58097df16303fc2fdc",
-    "ffe9c7b4c6e156459aba9b62d9225bdfbf24a75e"
-  ],
-  "capsule_sha256": "9a9adfe0cb9e50a8da9bcba1edeae16edbefaa94d83802949d6923194407011f"
+  "receipt_public_b64": "OGLLuK2jB0xomOZU+YTZcwFiEp2pOcz96SOZuaJhIl4=",
+  "release_authorized": false
 }

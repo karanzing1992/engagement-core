@@ -45,8 +45,8 @@ def load():
  require(bool(HASH.fullmatch(r.get("qa_receipt_sha256",""))),"QA_HASH_INVALID")
  require(r.get("mode") in ("recipient_only","review_blob"),"MODE_DENIED")
  require(r.get("release_authorized") is False and r.get("expected_images")==14,"SCOPE_DENIED")
- require(r.get("site_sha256")=="2eabc63610775cd4b62c8e14f114414e3eaa4bec2bf1156552b3e8d3cade4e86" and r.get("qa_receipt_sha256")=="46502c045d2e858428abd57ca7906de3515d94e0b2b12940504eac7669e44e8b","BUILD_DENIED")
- require(os.environ.get("GITHUB_REF")=="refs/heads/feat/dlt-gemini-review-20261207","REF_DENIED")
+ require(r.get("site_sha256")=="f42472ba751ec6adffb9a00f562129887070d1e4e8233ed9226b78f3f2c5753e" and r.get("qa_receipt_sha256")=="4f21ebbbb38c26a0b2d89d861f59d230ab69cc67390dc5b21bcf13b3874c0f71","BUILD_DENIED")
+ require(os.environ.get("GITHUB_REF")=="refs/heads/feat/dlt-gemini-review-r3-20261207","REF_DENIED")
  return r
 
 def fetch_blob(sha):

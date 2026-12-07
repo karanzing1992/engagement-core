@@ -1,7 +1,7 @@
 name: DeluluTech scoped Gemini visual advisory (NO RELEASE)
 on:
   push:
-    branches: [feat/dlt-gemini-review-20261207]
+    branches: [feat/dlt-gemini-review-r3-20261207]
     paths:
       - '.github/workflows/dlt-private-gemini-review.yml'
       - 'experiments/dlt-gemini-vision-20261207/**'
@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   review:
-    if: github.repository == 'karanzing1992/engagement-core' && github.actor == 'karanzing1992' && github.ref == 'refs/heads/feat/dlt-gemini-review-20261207'
+    if: github.repository == 'karanzing1992/engagement-core' && github.actor == 'karanzing1992' && github.ref == 'refs/heads/feat/dlt-gemini-review-r3-20261207'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     concurrency:
