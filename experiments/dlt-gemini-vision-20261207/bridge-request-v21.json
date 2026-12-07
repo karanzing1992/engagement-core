@@ -3,7 +3,7 @@
   "project": "delulutech-corporate",
   "site_sha256": "2eabc63610775cd4b62c8e14f114414e3eaa4bec2bf1156552b3e8d3cade4e86",
   "qa_receipt_sha256": "46502c045d2e858428abd57ca7906de3515d94e0b2b12940504eac7669e44e8b",
-  "mode": "recipient_only",
+  "mode": "review_blob",
   "expected_images": 14,
   "expected_shots": [
     {
@@ -78,5 +78,15 @@
     }
   ],
   "receipt_public_b64": "FfWMNZced5noRaLhxjjBglwyh5ZhcLCLi/aMcN8O9Aw=",
-  "release_authorized": false
+  "release_authorized": false,
+  "blob_shas": [
+    "05429fde8332855fc98c3a8cb792c25953cbc6e1",
+    "81a4a4ea06a77ff5b08e3dada5fe0ab5ed0cded3",
+    "ee3e17c3e254a277f4888c22fd00d6c783215efc",
+    "1f853766db87880b8ae73daedae70cec8ad84e99",
+    "03187a3ffd4d24e6affcbc3cdb3862e08626501d",
+    "37c77ef7c1c61daca6f23b58097df16303fc2fdc",
+    "ffe9c7b4c6e156459aba9b62d9225bdfbf24a75e"
+  ],
+  "capsule_sha256": "9a9adfe0cb9e50a8da9bcba1edeae16edbefaa94d83802949d6923194407011f"
 }
