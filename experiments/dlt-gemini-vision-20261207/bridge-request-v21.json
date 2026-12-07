@@ -1,0 +1,82 @@
+{
+  "schema": "trusted-dlt-vision-request-v2.1",
+  "project": "delulutech-corporate",
+  "site_sha256": "2eabc63610775cd4b62c8e14f114414e3eaa4bec2bf1156552b3e8d3cade4e86",
+  "qa_receipt_sha256": "46502c045d2e858428abd57ca7906de3515d94e0b2b12940504eac7669e44e8b",
+  "mode": "recipient_only",
+  "expected_images": 14,
+  "expected_shots": [
+    {
+      "page": "guide-day.html",
+      "width": 390,
+      "sha256": "1d81215fa6ae061a5ecb89a8af9b278b237674340f13f428be06e0724233bb95"
+    },
+    {
+      "page": "guide-day.html",
+      "width": 1440,
+      "sha256": "b957219a49a5e5cd664538cfa495b2206bd4b31a518e9a0ad5f7fa536bf3d1b6"
+    },
+    {
+      "page": "home-day.html",
+      "width": 390,
+      "sha256": "d4d01334b7040df254b628d94250c6bc45d5eb651697cadd22ebd949b0d08fd6"
+    },
+    {
+      "page": "home-day.html",
+      "width": 1440,
+      "sha256": "578393d39371a0efc34fb49370eb65a57e47926b80e0b7fcda7ee998a8ec10e4"
+    },
+    {
+      "page": "overview-dawn.html",
+      "width": 390,
+      "sha256": "8a9158f1fd5c25005fae164780c7ed24827c480447c0f408d79241b241728b1f"
+    },
+    {
+      "page": "overview-dawn.html",
+      "width": 1440,
+      "sha256": "d9a92df73fc7e862c05774f03d30a87cf02e650329a7707c60d2c798b5897d72"
+    },
+    {
+      "page": "overview-day.html",
+      "width": 390,
+      "sha256": "6432a5914e314549e75494c2cd47e39ef36532983d843103cacbf5006055f3b3"
+    },
+    {
+      "page": "overview-day.html",
+      "width": 1440,
+      "sha256": "f6701d907db3d6e177c2a82ac1c7e4f7d4696873d0c495a5b0d7c5cff4ae09dd"
+    },
+    {
+      "page": "overview-dusk.html",
+      "width": 390,
+      "sha256": "32c9f04d69a144a32a05977f2d1565ee2ec69fe61423a3e69ddbd8f382dc0221"
+    },
+    {
+      "page": "overview-dusk.html",
+      "width": 1440,
+      "sha256": "28a969f1055dd3f33bf9e7f00dc8dc06b968d94787a676e8b15ca1b9c13035cc"
+    },
+    {
+      "page": "overview-night.html",
+      "width": 390,
+      "sha256": "2c0520aab94774ed6172d28bbc522cf55aaf379d6e129109acaa7b6f24883773"
+    },
+    {
+      "page": "overview-night.html",
+      "width": 1440,
+      "sha256": "9cac849bb1fc103338a8138d841fbed9cca149606ac09e0a721b02a1e810ccdc"
+    },
+    {
+      "page": "releases-day.html",
+      "width": 390,
+      "sha256": "8ef8e3fd0ac68476f978c11456ee34ebe75bfd52bcf7d35c7dfaf9168f3dea94"
+    },
+    {
+      "page": "releases-day.html",
+      "width": 1440,
+      "sha256": "7fae046ba3b0bca32805e3289e888e73561d59e94f2ce0947df5db9706666d61"
+    }
+  ],
+  "receipt_public_b64": "FfWMNZced5noRaLhxjjBglwyh5ZhcLCLi/aMcN8O9Aw=",
+  "release_authorized": false
+}

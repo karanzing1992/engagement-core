@@ -1,0 +1,37 @@
+name: DeluluTech scoped Gemini visual advisory (NO RELEASE)
+on:
+  push:
+    branches: [feat/dlt-gemini-review-20261207]
+    paths:
+      - '.github/workflows/dlt-private-gemini-review.yml'
+      - 'experiments/dlt-gemini-vision-20261207/**'
+permissions:
+  contents: read
+jobs:
+  review:
+    if: github.repository == 'karanzing1992/engagement-core' && github.actor == 'karanzing1992' && github.ref == 'refs/heads/feat/dlt-gemini-review-20261207'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    concurrency:
+      group: dlt-gemini-review-20261207
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install --disable-pip-version-check cryptography==46.0.3 Pillow==11.3.0
+      - name: Owner-bound Gemini encrypted review
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GH_READ_TOKEN: ${{ github.token }}
+        run: python3 experiments/dlt-gemini-vision-20261207/review_private_fixture_v21.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dlt-gemini-vision-${{ github.run_id }}
+          path: out/private-gemini-v21/*.json
+          retention-days: 1
+          if-no-files-found: error
