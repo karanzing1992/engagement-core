@@ -1,0 +1,13 @@
+{
+  "classification": "LOCAL_SYNTHETIC_PLANNER_TESTS_NOT_RELEASE_ADMISSION",
+  "tests": 21,
+  "passed": 21,
+  "logSha256": "4c8b7de3ef21deb8e1258385a779cf0b055880e27af1891c951a9908fb48797a",
+  "recordedAt": "2026-12-08T08:29:46.861390+00:00",
+  "production": "HOLD",
+  "cloudMutation": false,
+  "filePins": {
+    "planner.py": "a11c7b011953df45ab1e2c6523bc22c61bde0898e0765b81c6aca605a3b657ef",
+    "test_planner.py": "b3dc7f353347dc9358541283c21fdaebf72641cd7023ffc613df4b0e4b8ba0b6"
+  }
+}

@@ -1,0 +1,37 @@
+# DeluluTech / Moksha Master Release Certification Standard V1
+**ID:** DLT-RELEASE-CERT-v1 | **Effective policy:** owner-directed 8 December 2026.
+**Engine status:** read-only planner candidate; independently reviewed production admission remains required. No existing gate or deployment authority is replaced.
+
+## Risk classes (minimum, highest applicable changed component)
+- R0: documentation / text / cosmetic; targeted checks.
+- R1: UI / minor functional; changed component tests, applicable smoke and visual checks.
+- R2: features / API / normal plugin update; targeted regression, integration, staging E2E.
+- R3: authentication, authorization, sensitive data, database migration; security, regression, real hosted E2E, rollback and independent review.
+- R4: shared identity, breaking schema, critical infrastructure; R3 plus recovery rehearsal, controlled rollout, independent live certification.
+Existing stricter project obligations win. Never downgrade risk or waive a security control to accelerate release.
+
+## Seven-stage release lifecycle
+1. Freeze scope: exact candidate/artifact, approved risk, component inputs and environments, measurable acceptance, graph, existing holds and rollback. Separate engine and product release.
+2. Verify in parallel: source, security, isolated staging and recovery preparation in existing resource/tenant-scoped lanes. Respect dependency graph, cost, thermal and owner STOP.
+3. Consolidate: immutable evidence and digest-linked receipts, provenance, real results, environment, tool versions, timestamps, freshness and inherited receipts with explanation.
+4. Independent review: one initial package and delta-only followups; preserve unaffected verdicts. Record reviewer identity, exact scope, evidence hashes, conditions; owner-relayed unsigned review clearly labeled; no self-approval.
+5. Admission: existing protected authority verifies receipt bytes/origin and fingerprints, dependencies, reviewer and owner approvals, freshness, rollback and exact release target/artifact. Human risk sign-off distinct from execution approval. Missing, refused or ambiguous operations fail closed. No blanket acceptance.
+6. Deploy through already authorized project release path only; fresh cutover evidence where required; verify actual target and version; bounded recovery/rollback, no unauthorized production actions.
+7. Close with live smoke, release/rollback receipt, existing ledger, Master Registry and consumer readbacks; distinguish source-only, approved, deployed and acknowledged.
+
+## Evidence inheritance and efficiency
+Record project, account/realm, environment, risk, policy/contract digest, source/component and dependency fingerprints, runtime/toolchain/config fingerprints, observed time and maximum age, receipt digest, verified origin and actual outcome. An exact changed input invalidates only its dependent subgraph; candidate-wide artifact approval remains candidate-specific. Reuse across releases only if unchanged relevant fingerprints and fresh authentic evidence, never cross-tenant, realm or environment by default. Report REUSE_CANDIDATE, RETEST or BLOCKED_DEPENDENCY as planning states; none is a PASS or grant. The existing release authority validates actual evidence and owner/independent decisions. Fresh live recovery and hosted consent cannot be substituted with synthetic tests.
+
+Persist approved receipts, approvals and revocations across restarts; atomically save and revalidate; fail closed on malformed/expired/tampered records. Keep separate verification, reviewer, owner-risk and deployment records. No editing protected state to fake completion. A blocked gate states cause, dependency, owner intervention and bounded retry; never repeatedly attempt a refused operation. Reuse original approvals and receipts; do not create a new release supervisor to record each approval. Freeze scope; additions require documented genuine critical need and scoped owner approval, otherwise separate backlog. All existing active release gates remain in force during adoption.
+
+## Execution and governance
+Reuse existing Dell shared workload admission and Matrix quality_gate / quality_admission functions; existing Mac/browser/CI paths. The planner is a narrow pure-Python, stdlib-only helper: no network, filesystem writes, credentials, scheduler, mutation or deployment authorization. Runtimes and authority are unchanged. A trusted adapter supplies complete verified component/dependency fingerprints, including code, relevant config, tests, policy and toolchain. The planner does not authenticate receipts; existing validators must independently verify them. Do not make its output a production gate or deploy automatically. Private credentials and customer data stay with each authorized system; no new paid API, runner or shared token. Follow canonical Central Auth × WP Manager authority boundaries and separate Ashwakaal workstream. No expansion of Master monitoring allowlist implied.
+
+## Reuse decision
+Existing Matrix Controller quality_admission.py verifies explicit artifact-bound owner approvals and expiry; preserve it. Existing quality_gate.py evaluates product evidence; preserve it. Existing Dell shared_worker_admission_20261125.py and workload admission V3 allocate bounded isolated lanes; preserve them. Project-specific evidence (PR140 P05/P06, native browser, recovery) remains authoritative, not duplicated. The small planner fills the missing delta-planning interface; no new release engine or deployment service. Reference upstream open specifications: https://slsa.dev/spec/v1.2/build-provenance (artifact/subject provenance), https://slsa.dev/spec/v1.2/distributing-provenance (verify provenance), https://docs.github.com/en/actions/concepts/workflows-and-actions/reusing-workflow-configurations (workflow reuse), https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments (existing protected approvals). Prefer existing licensed implementations and built-in capabilities; no code copied from upstream, no new dependency or paid service. GitHub environment/attestation capabilities depend on repo visibility/plan; do not require paid upgrade or weaken current authority. No SLSA level claimed.
+
+## Acceptance and rollout
+Owner-approved policy applies prospectively. Active releases retain existing frozen graph and gates. Review planner independently before integrating; pilot in shadow mode against PR140 with exact approved receipt mapping and no gate mutation. Integrate existing runner adapters only after independent approval and per-project versioned tests. Record per-repo source readback and per-runtime ACK separately. Use authorized Master inbox for verified platform changes; existing monitored default-branch protocol for source; branch/PR is not a published default-branch change. No unauthorized scope, credentials or deployment. Roll back the proposed source changes by discarding/reverting reviewed commits; preserve all release records and current runtime.
+
+## Metrics
+Measure active execution vs waiting, evidence reuse ratio (applicable unchanged receipts reused / eligible), duplicate test count, review cycles, blocked time, owner interventions, scope drift, and unverified claims (target zero). No mandatory SLA that overrides real safety or platform readiness. Keep one release dossier, one actionable next step and one consolidated review for each delta.
