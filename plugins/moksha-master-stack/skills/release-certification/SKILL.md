@@ -1,0 +1,22 @@
+---
+name: release-certification
+description: Mandatory cross-project release certification standard for planning, developing, verifying, reviewing, admitting, deploying, recovering or closing software releases, upgrades, migrations, plugins, identity or infrastructure changes. Use DLT-RELEASE-CERT-v1 and existing approval and execution infrastructure; never treat evidence reuse as release authorization.
+---
+
+# Shared release certification V1 — owner-directed 8 December 2026
+
+Canonical immutable standard: https://github.com/karanzing1992/engagement-core/blob/71424c7c29f92aee4b91444354cb80e269620542/docs/RELEASE_CERTIFICATION_STANDARD_V1.md . Implementation review: https://github.com/karanzing1992/engagement-core/pull/334 . Read the standard before release planning. Use with the existing master-stack-sync, setup-master-stack, and open-source-free-first skills. This policy-only skill does not approve the planner, alter active release gates, register credentials or authorize deployment. GitHub review branches, default branches, installed skill, and runtime acknowledgement are separate.
+
+## Mandatory lifecycle
+
+1. Freeze exact candidate, artifact, component fingerprints, risk class, acceptance graph, environment, existing holds, and rollback. Highest applicable risk and existing stricter project requirements win. R0 docs/cosmetics: targeted checks; R1 UI/minor: changed component tests and smoke; R2 feature/API: targeted regression, integration and staging E2E; R3 auth/data/migration: security, hosted E2E, recovery and independent review; R4 shared critical infrastructure: R3 plus recovery rehearsal, controlled rollout and live certification. Never downgrade to evade controls.
+2. Verify independent tasks concurrently only inside the existing approved Dell shared lanes, Mac/browser and CI execution paths. Respect dependencies, owner STOP, thermal, storage, tenant and cost limits. Reuse approved existing Matrix quality_gate and quality_admission controls. Do not spawn duplicate supervisors or build a new deployment authority.
+3. Consolidate one evidence dossier. Record actual receipt bytes/digest, verified origin, toolchain/config/contract/policy fingerprints, exact component dependencies, project/account/realm/environment, observed time and freshness. Inherit only unchanged authentic applicable evidence; invalidate affected dependency graph. Preserve candidate-bound approvals separately. Never claim a synthetic test is hosted or production evidence; REUSE_CANDIDATE is not PASS.
+4. One consolidated independent review then delta-only followups. Persist verified approval scope and evidence pins, conditions, expiry and revocation across restarts. Explicitly label owner-relayed unsigned reviewer records. Review, owner residual-risk acceptance and production authorization are distinct. No self-approval.
+5. Existing protected admission verifies evidence and actual authority, freshness, exact target/artifact, owner approval, backups and rollback. Report exact blockers and bounded retries. Never repeat or circumvent a denied operation, modify protected state to fabricate success, weaken authorization, or force a release.
+6. Controlled rollout only through the existing explicitly authorized release path. Verify actual deployment/version, smoke tests, rollback and recovery. No cloud mutation authorized by this skill.
+7. Close via existing ledger and Master sync. Record source-only, reviewed, deployed and consumer-acknowledged separately. No new paid tools, additional monitoring enrollment, sharing of credentials or customer data. Ashwakaal remains separate.
+
+## Efficiency and transition
+
+Freeze scope; additions require documented critical need and scoped approval, otherwise use a separate backlog. Measure reuse ratio, duplicate tests, active versus blocked time, review cycles, owner interventions and scope drift. Use one dossier and one deterministic next action. The V1 read-only planner has passed synthetic tests but is an independent-review candidate, not production-admission infrastructure. Existing active holds remain binding. Integrate a project-specific trusted receipt adapter in shadow mode and obtain independent review and runtime acknowledgement before enabling any new behavior. Keep the established Master allowlist unchanged; verified platform-only integrations use its authorized Supabase inbox. No new paid dependencies or credentials.
